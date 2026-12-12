@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Companion Tally USB flasher preview</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <p class="hint"><a href="../">← Companion Tally previews</a></p>
+  <h1>Companion Tally &mdash; USB flasher preview</h1>
+  <p class="notice"><strong>Interactive preview only.</strong> No firmware is included, no USB device is accessed, and there is no connection to Companion. Use sample data only.</p>
+</header>
+
+<main>
+  <section id="unsupported" class="panel warn" hidden aria-live="polite">
+    <h2 id="unsupported-title">This browser cannot flash boards</h2>
+    <p id="unsupported-text"></p>
+  </section>
+
+  <section class="panel" id="s-task">
+    <h2><span class="n">1</span> What do you want to do?</h2>
+    <label class="choice"><input type="radio" name="task" value="setup" checked>
+      <span><strong>Set up a light</strong> (first time, or give a board a new job). Installs the firmware and saves the Wi-Fi, Companion address, camera slot and group key on the board.</span></label>
+    <label class="choice"><input type="radio" name="task" value="update">
+      <span><strong>Update firmware, keep settings</strong>. Replaces only the program. The saved Wi-Fi, pairing and slot are not touched; nothing is erased.</span></label>
+  </section>
+
+  <section class="panel" id="s-board">
+    <h2><span class="n">2</span> Which board?</h2>
+    <label class="choice"><input type="radio" name="board" value="esp12e" checked>
+      <span><strong>ESP-12E / ESP-12F module</strong> (4&nbsp;MB) on a USB-serial adapter or your own board</span></label>
+    <label class="choice"><input type="radio" name="board" value="d1_mini">
+      <span><strong>D1 mini</strong> (ESP8266, 4&nbsp;MB)</span></label>
+    <p class="hint">Other boards (ESP32, ESP-01, ESP8285, 1&ndash;2&nbsp;MB flash) are detected and refused before anything is written.</p>
+  </section>
+
+  <section class="panel" id="s-settings">
+    <h2><span class="n">3</span> Settings for this light</h2>
+    <div class="grid">
+      <div class="field">
+        <label for="ssid">Wi-Fi name (SSID)</label>
+        <input id="ssid" readonly value="Demo-Production" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" data-field="ssid">
+        <p class="err" id="err-ssid" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="password">Wi-Fi password</label>
+        <input id="password" disabled placeholder="Demo only" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="80" data-field="password">
+        <label class="inline"><input id="show-password" disabled type="checkbox"> show</label>
+        <label class="inline"><input id="open" type="checkbox"> open network (no password)</label>
+        <p class="err" id="err-password" role="alert"></p>
+      </div>
+      <div class="field wide">
+        <label class="inline"><input id="hidden" type="checkbox"> hidden network (the name is not broadcast)</label>
+        <label class="inline"><input id="splash" type="checkbox"> hotel / venue sign-in page: let the light click &ldquo;accept&rdquo;</label>
+        <div id="code-wrap" hidden>
+          <label for="code">Access code / voucher (optional)</label>
+          <input id="code" disabled placeholder="Demo only" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" data-field="code">
+          <p class="hint">Only used for the sign-in page of this Wi-Fi network. It is stored on the light and never shown again.</p>
+          <p class="err" id="err-code" role="alert"></p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="controller">Companion address</label>
+        <input id="controller" readonly value="192.0.2.10" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="e.g. 192.0.2.10" data-field="controller">
+        <p class="hint">The computer that runs Companion, reachable from the light's Wi-Fi: an IPv4 address or host name, optionally <code>:port</code>. The lights talk <strong>UDP port 7771</strong> to the ESP Tally module, which is added automatically. <strong>Do not use the web page port 8000.</strong></p>
+        <p class="err" id="err-controller" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="slot">Camera / tally slot (1&ndash;64)</label>
+        <input id="slot" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="1" data-field="slot">
+        <p class="hint">The slot is what your Companion trigger sets (&ldquo;Tally: set slot state&rdquo;). Map each camera's switcher input to its slot in Companion.</p>
+        <p class="err" id="err-slot" role="alert"></p>
+      </div>
+      <div class="field wide">
+        <label for="groupKey">Companion group key</label>
+        <input id="groupKey" disabled placeholder="Demo only" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" data-field="groupKey">
+        <p class="hint">In Companion open <em>Connections &rarr; ESP Tally &rarr; settings</em> and copy the <em>group key</em> (44 characters, ending in&nbsp;<code>=</code>). It is the shared secret of your lights: keep it private. The real flasher saves this key to the light. This preview does not accept keys.</p>
+        <p class="ok-note" id="key-id" hidden></p>
+        <p class="err" id="err-groupKey" role="alert"></p>
+      </div>
+    </div>
+    <details class="advanced">
+      <summary>Advanced</summary>
+      <label class="inline"><input id="erase-settings" type="checkbox"> Erase this board's saved settings area first (clean slate). Asks for confirmation. Never erases the whole chip.</label>
+      <label class="inline"><input id="slow" type="checkbox"> Slow, safer transfer speed (115200 baud). Use it if connecting or flashing fails with long cables.</label>
+    </details>
+    <p><button type="button" id="clear" class="secondary">Clear all fields</button></p>
+  </section>
+
+  <section class="panel" id="s-ready">
+    <h2><span class="n">4</span> Get the board ready</h2>
+    <div data-board="d1_mini" hidden>
+      <p><strong>D1 mini:</strong> plug it in with a data USB cable (not a charge-only one). It resets itself into the bootloader. If connecting fails, unplug and replug it and try again; if it still fails, connect pin <em>D3</em> (GPIO0) to <em>G</em> while plugging it in, and remove that wire after flashing.</p>
+    </div>
+    <div data-board="esp12e">
+      <p><strong>ESP-12E/F on a USB-serial adapter</strong> (3.3&nbsp;V logic): wire TX/RX/GND and power it. Put it in the UART bootloader: <strong>hold GPIO0 low</strong> (FLASH/BOOT button, or a jumper to GND) <strong>while you reset or power it on</strong>, then press &ldquo;Choose USB port&rdquo;. Boards with the usual DTR/RTS auto-reset circuit do this by themselves.</p>
+      <p>After flashing, <strong>release GPIO0</strong> and press <strong>RST</strong> once so the program starts. The flasher tells you when.</p>
+    </div>
+    <p class="notice"><strong>Only use a spare board, never a light that is on air or installed at a venue.</strong> Flashing restarts the board.</p>
+    <p class="hint">Use <strong>desktop Chrome or Edge</strong>. When the browser asks, choose the board's USB serial port. Close other programs that use it (Arduino IDE, serial monitors).</p>
+  </section>
+
+  <section class="panel" id="s-run">
+    <h2><span class="n">5</span> Flash</h2>
+    <p class="actions">
+      <button type="button" id="start" class="primary">Run simulation</button>
+      <button type="button" id="abort" class="danger" hidden>Cancel</button>
+      <button type="button" id="retry" class="secondary" hidden>Try again</button>
+    </p>
+    <p id="start-hint" class="hint">Shows what the real flasher checks, without touching USB.</p>
+    <ol id="steps" class="steps" aria-live="polite">
+      <li data-step="firmware"><span class="dot"></span><span class="label">Download firmware and check its SHA-256</span><span class="detail"></span></li>
+      <li data-step="connect"><span class="dot"></span><span class="label">Connect, check chip and flash size</span><span class="detail"></span></li>
+      <li data-step="check"><span class="dot"></span><span class="label">Look at the board's settings area</span><span class="detail"></span></li>
+      <li data-step="flash"><span class="dot"></span><span class="label">Write the firmware (verified by the board)</span><span class="detail"></span></li>
+      <li data-step="start"><span class="dot"></span><span class="label">Start the firmware and talk to it</span><span class="detail"></span></li>
+      <li data-step="settings"><span class="dot"></span><span class="label">Save the settings on the light (over USB)</span><span class="detail"></span></li>
+      <li data-step="verify"><span class="dot"></span><span class="label">Restart and read the settings back</span><span class="detail"></span></li>
+      <li data-step="live"><span class="dot"></span><span class="label">Check Wi-Fi and Companion (live)</span><span class="detail"></span></li>
+    </ol>
+    <p id="notice" class="notice" role="status" hidden></p>
+  </section>
+
+  <section class="panel" id="result" hidden aria-live="polite">
+    <h2>Result</h2>
+    <p id="headline" class="headline"></p>
+    <div class="status-row"><span class="badge" id="local-badge"></span><div><strong>On the board</strong> (simulated USB verification)<p id="local-text"></p></div></div>
+    <div class="status-row"><span class="badge" id="live-badge"></span><div><strong>Network check</strong> (simulated)<p id="live-text"></p></div></div>
+    <div id="next" class="next"></div>
+    <p class="actions">
+      <button type="button" id="recheck" class="secondary" hidden>Check live status again</button>
+      <button type="button" id="another" class="secondary" hidden>Set up another light (next slot)</button>
+    </p>
+  </section>
+
+  <details class="panel" id="logbox">
+    <summary>Technical log (contains no Wi-Fi password, access code or key)</summary>
+    <pre id="log" tabindex="0"></pre>
+  </details>
+</main>
+
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2>
+  <div id="confirm-body"></div>
+  <label for="confirm-input" id="confirm-label"></label>
+  <input id="confirm-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p class="actions"><button type="button" id="confirm-ok" class="danger" disabled></button> <button type="button" id="confirm-cancel" class="secondary">Cancel, change nothing</button></p>
+</dialog>
+
+<footer>
+  <p>Public preview. No firmware or third-party USB code is included.</p>
+  <p>Runs entirely from files served by this site. No cookies, no local or session storage, no third-party scripts or fonts, no telemetry.</p>
+</footer>
+<script type="module" src="preview.js"></script>
+</body>
+</html>

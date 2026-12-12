@@ -1,0 +1,1403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tally Check</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<style>
+:root { color-scheme: dark; --bg:#0f1317; --panel:#171c22; --line:#2b333c; --text:#e8ebee; --muted:#c0c9d2; --ok:#3fb950; --warn:#e3a008; --bad:#ff6b63; --unk:#a3adb8; --stale:#b794f6; --settle:#6cb6ff; --pgm:#b3261e; --pvw:#1e7a34; --focus:#ffd33d; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45; }
+h1 { font-size: 18px; margin: 0; letter-spacing: .02em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+h3 { font-size: 13px; margin: 12px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.sr-only, .skip:not(:focus) { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.skip:focus { position:fixed; top:4px; left:4px; background:#fff; color:#000; padding:6px 10px; z-index:10; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.bar { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; padding:8px 14px; border-bottom:1px solid var(--line); background:var(--panel); }
+.bar-right { margin-left:auto; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+label { display:inline-flex; gap:6px; align-items:center; color:var(--muted); }
+label.block { display:block; margin:6px 0 4px; }
+select, input, textarea, button { font: inherit; color: var(--text); background:#0c1014; border:1px solid #3a4550; border-radius:4px; padding:4px 8px; }
+select { max-width: 300px; min-width: 0; text-overflow: ellipsis; }
+button.btn, label.btn { cursor:pointer; background:#222a32; padding:6px 12px; min-height:32px; display:inline-flex; align-items:center; }
+button.primary { background:#1f4f8f; border-color:#3b78c4; }
+button.primary:disabled { background:#222a32; border-color:#3a4550; }
+input:disabled { opacity:.4; }
+.pill { display:inline-block; margin-top:2px; font-size:12px; letter-spacing:.04em; }
+.differs { color:var(--bad); font-weight:700; }
+tr.bad-row td:nth-child(5) .badge { outline:2px dashed var(--bad); outline-offset:2px; }
+button:disabled { opacity:.5; cursor:not-allowed; border-style:dashed; }
+button.danger { border-color:#a33a35; color:#ffb4af; margin-left:auto; }
+details.panel > summary { cursor:pointer; list-style-position: inside; }
+details.panel > summary h2 { display:inline; margin:0; }
+.grid td:last-child { min-width: 250px; }
+.badge::before { margin-right:4px; }
+.badge.program::before { content:'\25CF'; } .badge.preview::before { content:'\25D0'; } .badge.off::before { content:'\25CB'; }
+input[type=range] { min-width: 220px; min-height: 28px; accent-color:#6cb6ff; }
+textarea { min-height: 220px; resize: vertical; }
+#clBody { max-width: 110ch; }
+textarea { width:100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size:12px; }
+.chip { display:inline-block; padding:2px 10px; border-radius:99px; font-weight:700; font-size:12px; border:2px solid; }
+.chip.demo { color:#1a1300; background:var(--warn); border-color:var(--warn); }
+.chip.live { color:#06210e; background:var(--ok); border-color:var(--ok); }
+.chip.ro { color:var(--text); background:#222a32; border-color:#3a4550; }
+.banner { margin:0; padding:3px 14px; font-weight:700; font-size:13px; }
+.banner.demo { background:var(--warn); color:#1a1300; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; padding:8px 14px; }
+.stat { border:1px solid var(--line); background:var(--panel); border-radius:6px; padding:4px 10px; min-width:150px; }
+.stat b { display:block; font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+.stat span.v { font-weight:700; }
+.stat small { display:block; color:var(--muted); max-width:340px; }
+.stat.ok .v { color:var(--ok); } .stat.bad .v { color:var(--bad); } .stat.unknown .v { color:var(--unk); } .stat.warn .v { color:var(--warn); } .stat.stale .v { color:var(--stale); }
+.verdict { margin: 8px 14px; padding: 12px 16px; font-size: 22px; line-height:1.25; font-weight: 700; border-left: 6px solid var(--unk); background: var(--panel); }
+.verdict.ok { border-color: var(--ok); } .verdict.bad { border-color: var(--bad); } .verdict.warn, .verdict.partial { border-color: var(--warn); } .verdict.stale { border-color: var(--stale); } .verdict.settling { border-color: var(--settle); }
+.warnings { margin: 0; padding: 4px 14px 0 32px; color: var(--warn); }
+.warnings:empty { display:none; }
+main { padding: 8px 14px; }
+table.grid { width:100%; border-collapse: collapse; background: var(--panel); }
+table.grid caption { text-align:left; color:var(--muted); padding:4px 2px 6px; font-size:12px; }
+.grid th, .grid td { text-align:left; vertical-align:top; padding:6px 8px; border-top:1px solid var(--line); }
+.grid thead th { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; border-top:0; }
+.grid thead th small { display:block; text-transform:none; letter-spacing:0; font-weight:400; }
+.grid tbody th { font-weight:700; font-size:15px; }
+.mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+.sub { display:block; color:var(--muted); font-size:13px; }
+.badge { display:inline-block; min-width:92px; padding:2px 8px; border-radius:4px; font-weight:800; font-size:12px; letter-spacing:.04em; border:2px solid #4a5560; background:#222a32; color:var(--text); }
+.badge.program { background:var(--pgm); border-color:#ff8a82; color:#fff; }
+.badge.preview { background:var(--pvw); border-color:#7ee090; color:#fff; }
+.badge.off { background:#1b2026; color:#c4ccd4; }
+.badge.unknown, .badge.offline { background:transparent; border-style:dashed; color:var(--unk); }
+.badge.link-lost, .badge.setup { background:#4a2a00; border-color:var(--warn); color:#ffd899; }
+.badge.identify { background:#2d2150; border-color:var(--stale); color:#e0d1ff; }
+.st { font-weight:700; }
+.st.OK { color:var(--ok); } .st.BAD { color:var(--bad); } .st.WARN { color:var(--warn); } .st.UNKNOWN { color:var(--unk); } .st.STALE { color:var(--stale); } .st.SETTLING { color:var(--settle); }
+.issues { margin:4px 0 0; padding-left:18px; font-size:13px; color:var(--muted); }
+.issues li.bad { color:#ffb4af; } .issues li.warn { color:#ffd27a; }
+tr.bad-row { background:#2a1514; } tr.stale-row td, tr.stale-row th { opacity:.75; }
+.bars { letter-spacing:1px; font-family: ui-monospace, monospace; }
+.note { color:var(--muted); font-size:13px; margin:6px 0; max-width: 100ch; }
+.panel { margin:12px 14px; padding:12px 14px; border:1px solid var(--line); background:var(--panel); border-radius:6px; }
+.ctl { margin-bottom:14px; }
+.row-flex { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
+.result { font-weight:600; min-height:1.4em; }
+.two { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.plain { list-style:none; padding:0; margin:4px 0; }
+.plain li { padding:2px 0; } .plain li.err { color:#ffb4af; } .plain li.ok { color:var(--ok); } .plain li.warn { color:#ffd27a; }
+table.map { border-collapse: collapse; width:100%; } .map th, .map td { border-top:1px solid var(--line); padding:3px 6px; text-align:left; font-size:13px; }
+.planbox { border:1px solid var(--line); border-radius:4px; padding:6px 10px; margin:6px 0; background:#12171c; }
+.planbox h4 { margin:0 0 4px; font-size:13px; } .planbox ul { margin:2px 0; padding-left:18px; } .planbox code { font-size:12px; }
+.unres { color:#ffd27a; }
+details summary { cursor:pointer; font-weight:700; }
+#clBody ol { padding-left:20px; } #clBody li { margin:4px 0; } #clBody h3 { margin-top:14px; }
+.foot { padding:10px 14px 24px; color:var(--muted); font-size:12px; }
+@media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+	table.grid, .grid tbody, .grid tr, .grid td, .grid th { display:block; width:100%; }
+	.grid thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+	.grid tbody tr { border:1px solid var(--line); border-radius:6px; margin:0 0 10px; padding:6px 4px; background:var(--panel); }
+	.grid tbody th { border:0; font-size:17px; }
+	.grid td { border:0; display:grid; grid-template-columns: 120px 1fr; gap:6px; padding:3px 8px; }
+	.grid caption { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+	.grid td:last-child { min-width:0; }
+	.stat small { display:none; } .stat:nth-child(3) small { display:block; }
+	.grid td::before { content: attr(data-label); color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+	.bar-right { margin-left:0; width:100%; display:grid; grid-template-columns: 1fr; } .bar-right label { display:grid; gap:2px; } select { max-width:100%; width:100%; }
+	.verdict { font-size:19px; }
+	.stat { min-width:46%; flex:1; }
+}
+@media (prefers-reduced-motion: no-preference) { .st.SETTLING { animation: pulse 1.2s ease-in-out infinite; } @keyframes pulse { 50% { opacity:.55; } } }
+
+</style>
+</head>
+<body>
+<a class="skip" href="#check">Skip to the light table</a>
+<header class="bar" role="banner">
+	<h1>Tally Check</h1>
+	<span id="modeChip" class="chip" role="status"></span>
+	<div class="bar-right">
+		<label>Source
+			<select id="sourceSel" aria-label="Data source">
+				<option value="live">Live (Companion)</option>
+				<option value="demo">Demo (simulated)</option>
+			</select>
+		</label>
+		<label id="scenarioWrap">Demo case
+			<select id="scenarioSel" aria-label="Demo case"></select>
+		</label>
+		<label>Profile
+			<select id="profileSel" aria-label="Show profile"></select>
+		</label>
+	</div>
+</header>
+<div id="demoBanner" class="banner demo" hidden role="note"></div>
+<section id="verdictWrap" aria-labelledby="verdictLbl">
+	<h2 id="verdictLbl" class="sr-only">Overall result</h2>
+	<p id="verdict" class="verdict" aria-live="polite"></p>
+	<ul id="warnings" class="warnings"></ul>
+</section>
+<div id="chips" class="chips" aria-label="Connection status"></div>
+<main id="check">
+	<table id="tbl" class="grid">
+		<caption>Camera lights: what the switcher mapping, the ESP slot and the light itself say</caption>
+		<thead>
+			<tr>
+				<th scope="col">Camera</th>
+				<th scope="col">Switcher input</th>
+				<th scope="col">Slot</th>
+				<th scope="col" title="State the ESP Tally module holds for the slot (what it sends)">Expected<small>(ESP slot)</small></th>
+				<th scope="col" title="State the light itself reports it is showing">Delivered<small>(light)</small></th>
+				<th scope="col">Light</th>
+				<th scope="col">Signal</th>
+				<th scope="col">Last seen</th>
+				<th scope="col">Status</th>
+			</tr>
+		</thead>
+		<tbody id="rows"></tbody>
+	</table>
+	<p class="note">Expected = what the module sends for the slot. Delivered = what the light says it shows. They are separate facts: a light can be online and wrong, and switcher health is a third fact (shown above, UNKNOWN unless a named variable proves it).</p>
+</main>
+
+<details id="controls" class="panel" open>
+	<summary><h2 id="ctlH">Controls</h2></summary>
+	<div class="ctl">
+		<h3>Brightness (%)</h3>
+		<div class="row-flex">
+			<input id="bri" type="range" min="0" max="100" step="1" value="20" aria-label="Brightness percent for all lights">
+			<output id="briOut" for="bri">20 %</output>
+			<button id="briProfile" type="button" class="btn">Use profile value</button>
+			<button id="briSend" type="button" class="btn primary">Send to all lights</button>
+		</div>
+		<div id="briConfirm" hidden class="row-flex"><span id="briConfirmTxt"></span><button id="briYes" type="button" class="btn primary">Confirm</button><button id="briNo" type="button" class="btn">Cancel</button></div>
+		<p id="briWhy" class="note"></p>
+		<p id="briResult" class="result" role="status"></p>
+	</div>
+	<div class="ctl">
+		<h3>Identify / off-air LED test</h3>
+		<button id="ledBtn" type="button" class="btn" disabled aria-describedby="ledWhy">Test LED (not available)</button>
+		<p id="ledWhy" class="note"></p>
+	</div>
+</details>
+
+<details id="profiles" class="panel">
+	<summary><h2 id="profH">Show profile: mapping, trigger plan, import and export</h2></summary>
+	<p class="note">A profile holds names, the camera to input to slot mapping and a brightness target. No passwords, keys, SSIDs or addresses. Importing, saving or switching a profile only changes this page; it never remaps anything in Companion or on a light.</p>
+	<div class="two">
+		<div>
+			<h3>Mapping</h3>
+			<div id="mapping"></div>
+			<h3>Checks</h3>
+			<ul id="profChecks" class="plain"></ul>
+		</div>
+		<div>
+			<h3>Trigger plan (preview only)</h3>
+			<div id="plan"></div>
+		</div>
+	</div>
+	<h3>Edit, import and export</h3>
+	<label for="profText" class="block">Profile JSON (edit here, or paste a file)</label>
+	<textarea id="profText" rows="16" spellcheck="false"></textarea>
+	<div class="row-flex">
+		<button id="profValidate" type="button" class="btn">Validate</button>
+		<button id="profSave" type="button" class="btn primary">Save as local profile</button>
+		<button id="profDownload" type="button" class="btn">Download file</button>
+		<label class="btn file">Load file<input id="profFile" type="file" accept="application/json,.json" hidden></label>
+		<button id="profDelete" type="button" class="btn danger">Delete this local profile</button>
+	</div>
+	<ul id="profMsg" class="plain" role="status"></ul>
+</details>
+
+<details id="checklist" class="panel">
+	<summary><h2 id="clH">Live acceptance and recovery checklist (one spare light only)</h2></summary>
+	<div id="clBody"></div>
+</details>
+<footer class="foot" id="foot"></footer>
+<noscript><p class="banner">Tally Check needs JavaScript.</p></noscript>
+<script>
+const __m_contract = (() => {
+// Adapter contract: the only shape the page understands. Everything that arrives (from the loopback
+// server or from the demo generator) goes through normalizeSnapshot(), which never throws and turns
+// anything it cannot trust into null ("unknown"). See docs/ADAPTER.md.
+
+const SNAPSHOT_SCHEMA = 'tally-check/snapshot/1'
+const MAX_LIGHTS = 64
+const MAX_SLOT = 64
+const SLOT_STATES = ['off', 'preview', 'program']
+/** What a light reports (module variable light_<n>_shown). 'offline' is added by the module itself. */
+const SHOWN_VALUES = ['off', 'preview', 'program', 'link-lost', 'setup', 'identify', 'offline']
+const MODE_VALUES = ['normal', 'preview-stays-on', 'program-only', 'off-air']
+const PORTAL_VALUES = ['none', 'blocked', 'code-rejected', 'needs-input']
+const ADAPTER_STATUSES = ['ok', 'unreachable', 'module-missing', 'module-silent', 'error']
+const HEALTH_VALUES = ['ok', 'lost', 'unknown']
+
+const MAC_RE = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i
+// eslint-disable-next-line no-control-regex
+const CONTROL_RE = /[\u0000-\u001f\u007f]/g
+
+function cleanText(v, max = 64) {
+	if (typeof v !== 'string' && typeof v !== 'number') return ''
+	return String(v).replace(CONTROL_RE, ' ').trim().slice(0, max)
+}
+
+function toInt(v, min, max) {
+	if (typeof v === 'string') {
+		if (!/^-?\d+(\.0+)?$/.test(v.trim())) return null
+		v = Number(v)
+	}
+	if (typeof v !== 'number' || !Number.isFinite(v) || !Number.isInteger(v)) return null
+	return v < min || v > max ? null : v
+}
+
+function toBool(v) {
+	if (v === true || v === 1 || v === '1' || v === 'true') return true
+	if (v === false || v === 0 || v === '0' || v === 'false') return false
+	return null
+}
+
+function oneOf(v, list) {
+	const s = cleanText(v, 32).toLowerCase()
+	return list.includes(s) ? s : null
+}
+
+/** Same vocabulary the module's "Tally: set slot state" action accepts (module/src/core/slots.ts parseSlotState). */
+function parseStateWord(v) {
+	if (v === true) return 'program'
+	if (v === false) return 'off'
+	if (typeof v === 'number') return v === 0 ? 'off' : v === 1 ? 'preview' : v === 2 ? 'program' : null
+	if (typeof v !== 'string') return null
+	const s = v.trim().toLowerCase()
+	if (['off', '0', 'none', 'safe', 'false'].includes(s)) return 'off'
+	if (['preview', 'pvw', 'prev', 'preset', '1'].includes(s)) return 'preview'
+	if (['program', 'pgm', 'prog', 'live', 'on', 'true', '2'].includes(s)) return 'program'
+	return null
+}
+
+/** A snapshot that says "nothing is known", used for malformed input. */
+function emptySnapshot(message, status = 'error', now = Date.now()) {
+	return {
+		schema: SNAPSHOT_SCHEMA,
+		source: 'companion',
+		generatedAt: now,
+		adapter: { ok: false, status, message: cleanText(message, 200), companion: null, moduleLabel: null },
+		capabilities: { brightnessWrite: false, brightnessReason: 'no data', ledTest: false },
+		switcher: { health: 'unknown', evidence: null, observedAt: null },
+		slots: {},
+		lights: [],
+		extra: {},
+		warnings: [],
+	}
+}
+
+/**
+ * @returns {{snapshot: object, problems: string[]}} a snapshot that is safe to render; problems lists what was dropped.
+ */
+function normalizeSnapshot(raw, now = Date.now()) {
+	const problems = []
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+		return { snapshot: emptySnapshot('malformed snapshot (not an object)', 'error', now), problems: ['not an object'] }
+	}
+	if (raw.schema !== SNAPSHOT_SCHEMA) {
+		return {
+			snapshot: emptySnapshot(`unsupported snapshot schema ${cleanText(raw.schema, 40) || '(none)'}`, 'error', now),
+			problems: ['bad schema'],
+		}
+	}
+	const source = raw.source === 'demo' ? 'demo' : raw.source === 'companion' ? 'companion' : null
+	if (!source) problems.push('unknown source, treated as error')
+	const a = raw.adapter && typeof raw.adapter === 'object' ? raw.adapter : {}
+	const status = oneOf(a.status, ADAPTER_STATUSES) ?? 'error'
+	const adapter = {
+		ok: a.ok === true && status === 'ok',
+		status,
+		message: cleanText(a.message, 200),
+		companion: a.companion == null ? null : cleanText(a.companion, 100),
+		moduleLabel: a.moduleLabel == null ? null : cleanText(a.moduleLabel, 40),
+	}
+	const caps = raw.capabilities && typeof raw.capabilities === 'object' ? raw.capabilities : {}
+	const capabilities = {
+		brightnessWrite: source === 'companion' && caps.brightnessWrite === true,
+		brightnessReason: cleanText(caps.brightnessReason, 160),
+		// The LED test needs a guard where the action executes. No backend has one in v1, so this can never be true here.
+		ledTest: false,
+	}
+	if (caps.ledTest === true) problems.push('ledTest capability claimed but no guarded backend exists in v1: ignored')
+
+	// Switcher health is its own field. 'ok'/'lost' need named evidence, otherwise it is UNKNOWN.
+	const sw = raw.switcher && typeof raw.switcher === 'object' ? raw.switcher : {}
+	let health = oneOf(sw.health, HEALTH_VALUES) ?? 'unknown'
+	const evidence = cleanText(sw.evidence, 160) || null
+	if (health !== 'unknown' && !evidence) {
+		problems.push('switcher health without evidence: set to unknown')
+		health = 'unknown'
+	}
+	const switcher = { health, evidence, observedAt: toInt(sw.observedAt, 0, 8.64e15) }
+
+	const slots = {}
+	if (raw.slots && typeof raw.slots === 'object') {
+		for (const [k, v] of Object.entries(raw.slots)) {
+			const n = toInt(k, 1, MAX_SLOT)
+			if (n === null || !v || typeof v !== 'object') {
+				problems.push(`slot ${cleanText(k, 8)} dropped`)
+				continue
+			}
+			slots[n] = { state: oneOf(v.state, SLOT_STATES), name: cleanText(v.name, 40) }
+		}
+	}
+
+	const lights = []
+	if (Array.isArray(raw.lights)) {
+		for (const l of raw.lights.slice(0, MAX_LIGHTS)) {
+			if (!l || typeof l !== 'object') {
+				problems.push('light entry dropped (not an object)')
+				continue
+			}
+			const mac = typeof l.mac === 'string' && MAC_RE.test(l.mac.trim()) ? l.mac.trim().toLowerCase() : null
+			const shown = oneOf(l.shown, SHOWN_VALUES)
+			lights.push({
+				index: toInt(l.index, 1, MAX_LIGHTS) ?? lights.length + 1,
+				name: cleanText(l.name, 40),
+				mac,
+				slot: toInt(l.slot, 1, MAX_SLOT),
+				online: toBool(l.online),
+				shown,
+				shownRaw: shown === null && l.shown ? cleanText(l.shown, 24) : null,
+				rssi: toInt(l.rssi, -127, 0),
+				fw: cleanText(l.fw, 16) || null,
+				brightness: toInt(l.brightness, 0, 100),
+				mode: oneOf(l.mode, MODE_VALUES),
+				override: toBool(l.override),
+				portal: oneOf(l.portal, PORTAL_VALUES),
+				seenFrom: cleanText(l.seenFrom, 64) || null,
+				// when THIS PAGE'S adapter last saw the light online (epoch ms). Not a module field.
+				observedOnlineAt: toInt(l.observedOnlineAt, 0, 8.64e15),
+			})
+		}
+	}
+	const extra = {}
+	if (raw.extra && typeof raw.extra === 'object') {
+		for (const [k, v] of Object.entries(raw.extra).slice(0, 96)) {
+			if (!/^[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.-]{1,64}$/.test(k) || !v || typeof v !== 'object') continue
+			extra[k] = {
+				state: v.state === 'ok' ? 'ok' : v.state === 'missing' ? 'missing' : 'error',
+				value: v.state === 'ok' ? cleanText(v.value, 48) : null,
+			}
+		}
+	}
+	const warnings = Array.isArray(raw.warnings) ? raw.warnings.slice(0, 20).map((w) => cleanText(w, 200)) : []
+	const snapshot = {
+		schema: SNAPSHOT_SCHEMA,
+		source: source ?? 'companion',
+		generatedAt: toInt(raw.generatedAt, 0, 8.64e15) ?? now,
+		adapter: source ? adapter : { ...adapter, ok: false, status: 'error', message: 'unknown snapshot source' },
+		capabilities,
+		switcher,
+		slots,
+		lights,
+		extra,
+		warnings,
+	}
+	if (source === 'demo') {
+		snapshot.demo = { scenario: cleanText(raw.demo?.scenario, 40), label: cleanText(raw.demo?.label, 120) || 'DEMO DATA - simulated, not from Companion' }
+		snapshot.capabilities.brightnessWrite = false
+		snapshot.capabilities.brightnessReason = 'demo data: nothing is sent anywhere'
+	}
+	return { snapshot, problems }
+}
+
+return { SNAPSHOT_SCHEMA, MAX_LIGHTS, MAX_SLOT, SLOT_STATES, SHOWN_VALUES, MODE_VALUES, PORTAL_VALUES, ADAPTER_STATUSES, HEALTH_VALUES, cleanText, toInt, toBool, parseStateWord, emptySnapshot, normalizeSnapshot }
+})();
+const __m_profiles = (() => {
+// Show profiles: nonsecret mapping of cameras to switcher inputs and ESP Tally slots.
+// Pure functions (browser + node). A profile is only ever EXPORTED/IMPORTED as a local file and previewed as a
+// trigger plan for a human to build in Companion; nothing here writes to Companion or remaps anything live.
+const { MAX_SLOT, toInt } = __m_contract
+const PROFILE_SCHEMA = 'tally-check/profile/1'
+const MAX_PROFILE_BYTES = 64 * 1024
+const MAX_ROWS = 64
+const SWITCHER_TYPES = ['roland-v160hd', 'atem', 'other']
+const STYLES = ['per-input-variable', 'program-preview-variables', 'manual']
+
+const LABEL_RE = /^[A-Za-z0-9_.-]{1,40}$/
+const VAR_RE = /^[A-Za-z0-9_.-]{1,64}$/
+// eslint-disable-next-line no-control-regex
+const CONTROL_RE = /[\u0000-\u001f\u007f]/
+// Anything that looks like a credential is refused in a file that is meant to be shared (names, mapping, brightness only).
+const SECRET_KEY_RE = /pass|secret|token|psk|key|ssid|cred|auth|mac|ip$|address/i
+const TOP_KEYS = ['schema', 'name', 'notes', 'switcher', 'brightness', 'rows']
+const SWITCHER_KEYS = ['type', 'label', 'style', 'programVariable', 'previewVariable', 'health']
+const HEALTH_KEYS = ['variable', 'ok', 'lost']
+const ROW_KEYS = ['camera', 'slot', 'input']
+const INPUT_KEYS = ['label', 'number', 'variable']
+
+const TEMPLATES = {
+	'roland-sdi-5-7': {
+		schema: PROFILE_SCHEMA,
+		name: 'Roland V-160HD: SDI 5/6/7 to Cam 1/2/3',
+		notes:
+			'Matches the venue setup recorded 2026-12-10 (Companion 5.1.4, Roland module 2.2.1: variables tally_sdi5/6/7, Both reads as Program). ' +
+			'Check the connection label and variable names in your own Companion before relying on the trigger plan.',
+		switcher: { type: 'roland-v160hd', label: 'v160hd', style: 'per-input-variable', programVariable: null, previewVariable: null, health: { variable: null, ok: [], lost: [] } },
+		brightness: null,
+		rows: [
+			{ camera: 'Cam 1', slot: 1, input: { label: 'SDI 5', number: 5, variable: 'tally_sdi5' } },
+			{ camera: 'Cam 2', slot: 2, input: { label: 'SDI 6', number: 6, variable: 'tally_sdi6' } },
+			{ camera: 'Cam 3', slot: 3, input: { label: 'SDI 7', number: 7, variable: 'tally_sdi7' } },
+		],
+	},
+	'atem-template': {
+		schema: PROFILE_SCHEMA,
+		name: 'ATEM template: inputs 1/2/3 to Cam 1/2/3 (fill in)',
+		notes:
+			'Template only. The ATEM connection label and its program/preview variable names are NOT guessed: pick them from the variable list of your own Companion ' +
+			'(the ESP Tally README mentions pgm1_input / pvw1_input for ME 1). The trigger plan stays incomplete until they are filled in.',
+		switcher: { type: 'atem', label: null, style: 'program-preview-variables', programVariable: null, previewVariable: null, health: { variable: null, ok: [], lost: [] } },
+		brightness: null,
+		rows: [
+			{ camera: 'Cam 1', slot: 1, input: { label: 'Input 1', number: 1, variable: null } },
+			{ camera: 'Cam 2', slot: 2, input: { label: 'Input 2', number: 2, variable: null } },
+			{ camera: 'Cam 3', slot: 3, input: { label: 'Input 3', number: 3, variable: null } },
+		],
+	},
+}
+
+function cloneTemplate(id) {
+	return TEMPLATES[id] ? JSON.parse(JSON.stringify(TEMPLATES[id])) : null
+}
+
+function checkKeys(obj, allowed, where, errors) {
+	for (const k of Object.keys(obj)) {
+		if (SECRET_KEY_RE.test(k)) errors.push(`${where}: field "${k}" looks like a secret or device address and is not allowed in a profile`)
+		else if (!allowed.includes(k)) errors.push(`${where}: unknown field "${k}"`)
+	}
+}
+
+function str(v, where, min, max, errors) {
+	if (typeof v !== 'string') {
+		errors.push(`${where}: must be text`)
+		return null
+	}
+	const t = v.trim()
+	if (CONTROL_RE.test(t)) errors.push(`${where}: control characters are not allowed`)
+	if (t.length < min || t.length > max) errors.push(`${where}: ${min === 0 ? '' : 'needs '}${min}-${max} characters`)
+	return t
+}
+
+function optId(v, re, where, errors) {
+	if (v === null || v === undefined || v === '') return null
+	if (typeof v !== 'string' || !re.test(v)) {
+		errors.push(`${where}: only letters, digits, "_", "-" and "." (max 40/64)`)
+		return null
+	}
+	return v
+}
+
+/** Strict validation. Never throws. ok=false means the profile cannot be used. */
+function validateProfile(raw) {
+	const errors = []
+	const warnings = []
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, profile: null, errors: ['profile must be a JSON object'], warnings, planReady: false }
+	checkKeys(raw, TOP_KEYS, 'profile', errors)
+	if (raw.schema !== PROFILE_SCHEMA) errors.push(`profile: schema must be "${PROFILE_SCHEMA}"`)
+	const name = str(raw.name, 'name', 1, 60, errors)
+	const notes = raw.notes === undefined || raw.notes === null ? '' : str(raw.notes, 'notes', 0, 400, errors)
+	let brightness = null
+	if (raw.brightness !== null && raw.brightness !== undefined) {
+		brightness = toInt(raw.brightness, 0, 100)
+		if (brightness === null || typeof raw.brightness !== 'number') {
+			errors.push('brightness: whole number 0-100 (percent) or null')
+			brightness = null
+		}
+	}
+	const sw = raw.switcher
+	let switcher = null
+	if (!sw || typeof sw !== 'object' || Array.isArray(sw)) errors.push('switcher: missing')
+	else {
+		checkKeys(sw, SWITCHER_KEYS, 'switcher', errors)
+		if (!SWITCHER_TYPES.includes(sw.type)) errors.push(`switcher.type: one of ${SWITCHER_TYPES.join(', ')}`)
+		if (!STYLES.includes(sw.style)) errors.push(`switcher.style: one of ${STYLES.join(', ')}`)
+		const health = { variable: null, ok: [], lost: [] }
+		if (sw.health && typeof sw.health === 'object' && !Array.isArray(sw.health)) {
+			checkKeys(sw.health, HEALTH_KEYS, 'switcher.health', errors)
+			health.variable = optId(sw.health.variable, VAR_RE, 'switcher.health.variable', errors)
+			for (const k of ['ok', 'lost']) {
+				const a = sw.health[k]
+				if (a === undefined) continue
+				if (!Array.isArray(a) || a.length > 8 || a.some((x) => typeof x !== 'string' || x.length < 1 || x.length > 32 || CONTROL_RE.test(x))) errors.push(`switcher.health.${k}: up to 8 short texts`)
+				else health[k] = a.map((x) => x.trim())
+			}
+			if (health.variable && !health.ok.length && !health.lost.length) warnings.push('switcher.health.variable is set but lists no ok/lost values: health stays UNKNOWN')
+		} else if (sw.health !== undefined && sw.health !== null) errors.push('switcher.health: must be an object')
+		switcher = {
+			type: sw.type,
+			label: optId(sw.label, LABEL_RE, 'switcher.label', errors),
+			style: sw.style,
+			programVariable: optId(sw.programVariable, VAR_RE, 'switcher.programVariable', errors),
+			previewVariable: optId(sw.previewVariable, VAR_RE, 'switcher.previewVariable', errors),
+			health,
+		}
+	}
+	const rows = []
+	if (!Array.isArray(raw.rows) || raw.rows.length < 1) errors.push('rows: at least one camera row')
+	else if (raw.rows.length > MAX_ROWS) errors.push(`rows: at most ${MAX_ROWS}`)
+	else {
+		raw.rows.forEach((r, i) => {
+			const w = `rows[${i + 1}]`
+			if (!r || typeof r !== 'object' || Array.isArray(r)) return errors.push(`${w}: must be an object`)
+			checkKeys(r, ROW_KEYS, w, errors)
+			const camera = str(r.camera, `${w}.camera`, 1, 40, errors)
+			const slot = toInt(r.slot, 1, MAX_SLOT)
+			if (slot === null || typeof r.slot !== 'number') errors.push(`${w}.slot: whole number 1-${MAX_SLOT}`)
+			const inp = r.input
+			let input = null
+			if (!inp || typeof inp !== 'object' || Array.isArray(inp)) errors.push(`${w}.input: missing`)
+			else {
+				checkKeys(inp, INPUT_KEYS, `${w}.input`, errors)
+				const number = inp.number === null || inp.number === undefined ? null : toInt(inp.number, 0, 9999)
+				if (inp.number !== null && inp.number !== undefined && (number === null || typeof inp.number !== 'number')) errors.push(`${w}.input.number: whole number 0-9999 or null`)
+				input = { label: str(inp.label, `${w}.input.label`, 1, 40, errors), number, variable: optId(inp.variable, VAR_RE, `${w}.input.variable`, errors) }
+			}
+			rows.push({ camera, slot: typeof r.slot === 'number' ? slot : null, input })
+		})
+	}
+	const profile = errors.length ? null : { schema: PROFILE_SCHEMA, name, notes, switcher, brightness, rows }
+	if (profile) {
+		for (const d of findDuplicates(profile)) errors.push(`duplicate ${d.kind} "${d.value}": ${d.rows.join(', ')}`)
+	}
+	const ok = errors.length === 0
+	const plan = ok ? triggerPlan(profile) : null
+	return { ok, profile: ok ? profile : null, errors, warnings, planReady: ok && plan.unresolved.length === 0 }
+}
+
+/** Two cameras on one slot / one input / one name (or one variable) are mistakes, not features. */
+function findDuplicates(profile) {
+	const out = []
+	const seen = { slot: new Map(), input: new Map(), camera: new Map(), variable: new Map() }
+	const add = (kind, key, row) => {
+		if (key === null || key === undefined || key === '') return
+		const m = seen[kind]
+		const k = String(key).toLowerCase()
+		if (!m.has(k)) m.set(k, { value: String(key), rows: [] })
+		m.get(k).rows.push(row.camera ?? '?')
+	}
+	for (const r of profile.rows) {
+		add('slot', r.slot, r)
+		add('input', r.input?.label, r)
+		add('camera', r.camera, r)
+		add('variable', r.input?.variable, r)
+	}
+	for (const [kind, m] of Object.entries(seen)) for (const v of m.values()) if (v.rows.length > 1) out.push({ kind, value: v.value, rows: v.rows })
+	return out
+}
+
+/** Human-readable plan of the Companion triggers this profile needs. Applying it is manual. */
+function triggerPlan(profile, { moduleLabel = null } = {}) {
+	const esp = moduleLabel || '<ESP Tally connection label>'
+	const sw = profile.switcher
+	const L = sw.label
+	const unresolved = []
+	const items = []
+	const action = (slot, expr) => ({ connection: esp, action: 'Tally: set slot state', slot, state: expr })
+	if (sw.style === 'manual') {
+		return { items, unresolved, note: 'Manual profile: this file only names the mapping. Build your own triggers; nothing is planned here.' }
+	}
+	if (!L) unresolved.push('switcher connection label is not set')
+	if (sw.style === 'per-input-variable') {
+		for (const r of profile.rows) {
+			if (!r.input.variable) {
+				unresolved.push(`${r.camera}: no variable name for ${r.input.label}`)
+				continue
+			}
+			const ref = `${L ?? '<switcher label>'}:${r.input.variable}`
+			items.push({
+				title: `Tally ${r.camera} \u00b7 ${r.input.label} \u2014 Follow ${L ?? 'switcher'}`,
+				events: [`On variable change: ${ref}`, 'Time interval: fixed, 1 s'],
+				conditions: [],
+				actions: [action(r.slot, `$(${ref})`)],
+			})
+		}
+	} else if (sw.style === 'program-preview-variables') {
+		if (!sw.programVariable) unresolved.push('program variable is not set')
+		if (!sw.previewVariable) unresolved.push('preview variable is not set')
+		const pgm = `${L ?? '<switcher label>'}:${sw.programVariable ?? '<program variable>'}`
+		const pvw = `${L ?? '<switcher label>'}:${sw.previewVariable ?? '<preview variable>'}`
+		const actions = []
+		for (const r of profile.rows) {
+			if (r.input.number === null) {
+				unresolved.push(`${r.camera}: input number is missing`)
+				continue
+			}
+			const n = r.input.number
+			actions.push(action(r.slot, `$(${pgm}) == ${n} ? 'program' : ($(${pvw}) == ${n} ? 'preview' : 'off')`))
+		}
+		items.push({ title: `Tally \u2014 Follow ${L ?? 'switcher'} program/preview`, events: [`On variable change: ${pgm}`, `On variable change: ${pvw}`, 'Time interval: fixed, 1 s'], conditions: [], actions })
+	}
+	return { items, unresolved, note: 'Preview only. Create these triggers yourself in Companion; Tally Check never writes triggers or remaps slots.' }
+}
+
+/** What the server may read for this profile: slots and (connection:variable) names. */
+function readSpec(profile) {
+	const slots = [...new Set(profile.rows.map((r) => r.slot))].sort((a, b) => a - b)
+	const reads = new Set()
+	const L = profile.switcher.label
+	if (L) {
+		for (const r of profile.rows) if (r.input.variable && profile.switcher.style === 'per-input-variable') reads.add(`${L}:${r.input.variable}`)
+		if (profile.switcher.style === 'program-preview-variables') {
+			if (profile.switcher.programVariable) reads.add(`${L}:${profile.switcher.programVariable}`)
+			if (profile.switcher.previewVariable) reads.add(`${L}:${profile.switcher.previewVariable}`)
+		}
+		if (profile.switcher.health.variable) reads.add(`${L}:${profile.switcher.health.variable}`)
+	}
+	return { slots, reads: [...reads] }
+}
+
+function exportProfile(profile) {
+	const v = validateProfile(profile)
+	if (!v.ok) throw new Error(`cannot export an invalid profile: ${v.errors[0]}`)
+	return JSON.stringify(v.profile, null, 2) + '\n'
+}
+
+function importProfile(text) {
+	if (typeof text !== 'string') return { ok: false, profile: null, errors: ['no text'], warnings: [], planReady: false }
+	if (text.length > MAX_PROFILE_BYTES) return { ok: false, profile: null, errors: [`file is larger than ${MAX_PROFILE_BYTES / 1024} KB`], warnings: [], planReady: false }
+	let raw
+	try {
+		raw = JSON.parse(text)
+	} catch (e) {
+		return { ok: false, profile: null, errors: [`not valid JSON (${String(e.message).slice(0, 80)})`], warnings: [], planReady: false }
+	}
+	return validateProfile(raw)
+}
+
+return { PROFILE_SCHEMA, MAX_PROFILE_BYTES, MAX_ROWS, SWITCHER_TYPES, STYLES, TEMPLATES, cloneTemplate, validateProfile, findDuplicates, triggerPlan, readSpec, exportProfile, importProfile }
+})();
+const __m_model = (() => {
+// Joins a (normalized) snapshot with a profile into the rows the page shows.
+// The three questions are kept apart on purpose and never merged into one "fresh/OK" flag:
+//   1. what does the SWITCHER say   -> snapshot.switcher.health (+ optional per-input variable "switcher says")
+//   2. what did the ESP SLOT say    -> expected  (module variable slot_<n>_state)
+//   3. what did the LIGHT report    -> delivered (module variable light_<n>_shown), plus online/signal/last seen
+// A row is OK only when 2 and 3 agree, the light is online and nothing contradicts it. Nothing here can make
+// switcher health anything but UNKNOWN unless the snapshot names evidence for it.
+const { parseStateWord } = __m_contract
+const STALE_MS = 15000
+const SETTLE_MS = 2500
+const STATUS_ORDER = ['STALE', 'BAD', 'SETTLING', 'UNKNOWN', 'WARN', 'OK']
+
+const SEVERITY_TO_STATUS = { stale: 'STALE', bad: 'BAD', settling: 'SETTLING', unknown: 'UNKNOWN', warn: 'WARN', info: 'OK' }
+
+function signalGrade(dbm) {
+	if (dbm === null || dbm === undefined) return { dbm: null, grade: 'unknown', text: 'unknown' }
+	const grade = dbm >= -60 ? 'good' : dbm >= -70 ? 'fair' : dbm >= -80 ? 'weak' : 'poor'
+	return { dbm, grade, text: `${dbm} dBm (${grade})` }
+}
+
+const utc = (ms) => new Date(ms).toISOString().slice(11, 19) + ' UTC'
+
+function lastSeen(light, fmt = utc) {
+	if (!light) return { kind: 'none', at: null, text: 'no light' }
+	if (light.online === true) return { kind: 'online-now', at: light.observedOnlineAt, text: 'online now (status heard within 6 s)' }
+	if (light.online === null) return { kind: 'unknown', at: null, text: 'unknown' }
+	if (light.observedOnlineAt) return { kind: 'observed', at: light.observedOnlineAt, text: `last seen online ${fmt(light.observedOnlineAt)} (seen by Tally Check)` }
+	return { kind: 'never-observed', at: null, text: 'not seen online since Tally Check started (the module keeps no last-seen time)' }
+}
+
+/** "Switcher says" for one profile row, from the extra variable reads. null = unknown. */
+function switcherSays(snapshot, profile, row) {
+	const sw = profile.switcher
+	const L = sw.label
+	if (!L || sw.style === 'manual') return { state: null, raw: null, why: 'not configured' }
+	const get = (v) => (v ? snapshot.extra[`${L}:${v}`] : undefined)
+	if (sw.style === 'per-input-variable') {
+		const e = get(row.input.variable)
+		if (!e) return { state: null, raw: null, why: row.input.variable ? 'not read' : 'no variable in profile' }
+		if (e.state !== 'ok') return { state: null, raw: null, why: e.state === 'missing' ? 'variable not found in Companion' : 'read error' }
+		const st = parseStateWord(e.value)
+		return { state: st, raw: e.value, why: st ? null : `unrecognised value "${e.value}"` }
+	}
+	const p = get(sw.programVariable)
+	const v = get(sw.previewVariable)
+	if (!p || !v || p.state !== 'ok' || v.state !== 'ok' || row.input.number === null) return { state: null, raw: null, why: 'program/preview variables not readable' }
+	const n = String(row.input.number)
+	const state = String(p.value).trim() === n ? 'program' : String(v.value).trim() === n ? 'preview' : 'off'
+	return { state, raw: `pgm ${p.value} / pvw ${v.value}`, why: null }
+}
+
+function issue(severity, code, text) {
+	return { severity, code, text }
+}
+
+function worst(issues) {
+	for (const s of ['stale', 'bad', 'settling', 'unknown', 'warn']) if (issues.some((i) => i.severity === s)) return SEVERITY_TO_STATUS[s]
+	return 'OK'
+}
+
+const UP = (s) => (s ? s.toUpperCase() : 'UNKNOWN')
+
+function evalRow({ camera, input, slot, light, lightCount, snapshot, profile, ctx, said, key }) {
+	const issues = []
+	const slotInfo = slot ? snapshot.slots[slot] : undefined
+	const expected = slotInfo?.state ?? null
+	const delivered = light?.shown ?? null
+	const age = ctx.now - snapshot.generatedAt
+	const transient = (code, text, k) => {
+		const mk = `${k}|${code}`
+		const since = ctx.mismatchSince[mk] ?? ctx.now
+		ctx.nextMismatch[mk] = since
+		issues.push(issue(ctx.now - since < ctx.settleMs ? 'settling' : 'bad', code, text))
+	}
+
+	if (age > ctx.staleMs) issues.push(issue('stale', 'stale', `Data is ${Math.round(age / 1000)} s old: not trustworthy`))
+	else if (!snapshot.adapter.ok) issues.push(issue('unknown', 'adapter', `No data: ${snapshot.adapter.message || snapshot.adapter.status}`))
+	else {
+		if (expected === null) issues.push(issue('unknown', 'expected-unknown', `Slot ${slot ?? '?'} state could not be read from the module`))
+		if (!light) {
+			issues.push(issue('bad', 'no-light', `No light follows slot ${slot}`))
+		} else {
+			if (light.online === false) issues.push(issue('bad', 'light-offline', 'Light is offline (no status for more than 6 s)'))
+			else if (light.online === null) issues.push(issue('unknown', 'online-unknown', 'Light online state could not be read'))
+			else if (delivered === null) issues.push(issue('unknown', 'shown-unknown', `Light reports an unrecognised state${light.shownRaw ? ` "${light.shownRaw}"` : ''}`))
+			else if (delivered === 'link-lost') issues.push(issue('bad', 'link-lost', 'Light shows LINK-LOST: it hears no controller'))
+			else if (delivered === 'setup') issues.push(issue('bad', 'setup', 'Light is in SETUP mode and ignores the tally'))
+			else if (delivered === 'identify') issues.push(issue('warn', 'identify', 'Light is blinking IDENTIFY, not following the tally'))
+			else if (delivered === 'offline') issues.push(issue('bad', 'light-offline', 'Light is offline'))
+			else if (expected !== null && delivered !== expected) {
+				const dangerous = delivered === 'program' || expected === 'program'
+				transient('mismatch', `Slot says ${UP(expected)} but the light shows ${UP(delivered)}${dangerous ? ' (on-air tally is wrong)' : ''}`, key)
+			}
+			if (light.portal && light.portal !== 'none') issues.push(issue('bad', 'portal', `Light is stuck at a captive portal (${light.portal})`))
+			if (light.online === true && light.rssi !== null) {
+				const g = signalGrade(light.rssi)
+				if (g.grade === 'weak' || g.grade === 'poor') issues.push(issue('warn', 'signal', `Weak Wi-Fi signal ${g.text}`))
+			}
+			if (light.mode === 'off-air') issues.push(issue('warn', 'mode-off-air', 'Light mode is OFF-AIR: its LED stays dark even though the tally is tracked'))
+			else if (light.mode && light.mode !== 'normal') issues.push(issue('info', 'mode', `Light mode is ${light.mode}`))
+			if (light.override === true) issues.push(issue('info', 'override', 'A live (unsaved) look change is active on this light'))
+			if (profile.brightness !== null && light.brightness !== null && Math.abs(light.brightness - profile.brightness) > 1) {
+				issues.push(issue('info', 'brightness', `Brightness ${light.brightness} % (profile ${profile.brightness} %)`))
+			}
+			if (lightCount > 1) issues.push(issue('info', 'shared-slot', `${lightCount} lights follow slot ${slot} (allowed)`))
+		}
+		if (said && said.state !== null && expected !== null && said.state !== expected) {
+			transient('switcher-vs-slot', `Switcher variable says ${UP(said.state)} but slot ${slot} is ${UP(expected)}: the Companion trigger is not following`, `${key}|sw`)
+		}
+	}
+	const status = worst(issues)
+	const lead = issues.find((i) => SEVERITY_TO_STATUS[i.severity] === status && i.severity !== 'info')
+	const statusText =
+		status === 'OK'
+			? `OK: light shows ${UP(delivered)}, same as slot ${slot}`
+			: `${status}: ${lead ? lead.text : 'see details'}`
+	// details: everything except the one issue the headline already states
+	const details = issues.filter((i) => i !== lead)
+	return { expected, delivered, issues, details, status, statusText, lead }
+}
+
+/**
+ * @param {object} snapshot normalized snapshot
+ * @param {object} profile validated profile
+ * @param {{now?:number, staleMs?:number, settleMs?:number, mismatchSince?:object, fmtTime?:Function}} opts
+ */
+function evaluate(snapshot, profile, opts = {}) {
+	const ctx = {
+		now: opts.now ?? Date.now(),
+		staleMs: opts.staleMs ?? STALE_MS,
+		settleMs: opts.settleMs ?? SETTLE_MS,
+		mismatchSince: opts.mismatchSince ?? {},
+		nextMismatch: {},
+	}
+	const bySlot = new Map()
+	for (const l of snapshot.lights) {
+		if (l.slot === null) continue
+		if (!bySlot.has(l.slot)) bySlot.set(l.slot, [])
+		bySlot.get(l.slot).push(l)
+	}
+	const rows = []
+	const build = (camera, input, slot, light, lightCount, groupFirst, groupSize, key, mapped) => {
+		const said = mapped ? switcherSays(snapshot, profile, { input, camera }) : { state: null, raw: null, why: 'light is not in the profile' }
+		const ev = evalRow({ camera, input, slot, light, lightCount, snapshot, profile, ctx, said, key })
+		const sig = light && light.online === true ? signalGrade(light.rssi) : { dbm: null, grade: 'unknown', text: 'unknown' }
+		const row = {
+			key,
+			camera,
+			mapped,
+			input,
+			slot,
+			slotName: slot ? snapshot.slots[slot]?.name || '' : '',
+			groupFirst,
+			groupSize,
+			light,
+			lightCount,
+			switcherSays: said,
+			signal: sig,
+			lastSeen: lastSeen(light, opts.fmtTime),
+			...ev,
+		}
+		row.ariaLabel = `${camera ?? 'Unmapped light'}${light ? `, light ${light.name || light.mac || light.index}` : ', no light'}: expected ${UP(ev.expected)}, delivered ${UP(ev.delivered)}. ${ev.statusText}`
+		rows.push(row)
+	}
+	for (const r of profile.rows) {
+		const lights = bySlot.get(r.slot) ?? []
+		if (!lights.length) build(r.camera, r.input, r.slot, null, 0, true, 1, `${r.slot}:none`, true)
+		else lights.forEach((l, i) => build(r.camera, r.input, r.slot, l, lights.length, i === 0, lights.length, `${r.slot}:${l.mac ?? l.index}`, true))
+	}
+	const mappedSlots = new Set(profile.rows.map((r) => r.slot))
+	for (const l of snapshot.lights) {
+		if (l.slot !== null && mappedSlots.has(l.slot)) continue
+		build(null, null, l.slot, l, 1, true, 1, `orphan:${l.mac ?? l.index}`, false)
+		const row = rows[rows.length - 1]
+		row.issues.unshift(issue('warn', 'unmapped', l.slot === null ? 'Light has no slot assigned' : `Light follows slot ${l.slot}, which is not in this profile`))
+		row.status = worst(row.issues)
+		row.lead = row.issues.find((i) => i.severity !== 'info' && SEVERITY_TO_STATUS[i.severity] === row.status)
+		row.statusText = `${row.status}: ${row.lead?.text ?? 'see details'}`
+		row.details = row.issues.filter((i) => i !== row.lead)
+	}
+	const summary = { total: rows.length }
+	for (const s of STATUS_ORDER) summary[s] = rows.filter((r) => r.status === s).length
+	return { rows, summary, verdict: verdict(snapshot, summary, ctx), mismatchSince: ctx.nextMismatch, ageMs: ctx.now - snapshot.generatedAt }
+}
+
+function verdict(snapshot, summary, ctx) {
+	const age = ctx.now - snapshot.generatedAt
+	if (age > ctx.staleMs) return { level: 'stale', text: `STALE: last data ${Math.round(age / 1000)} s ago, nothing below is current` }
+	if (!snapshot.adapter.ok) return { level: 'unknown', text: `NO DATA: ${snapshot.adapter.message || snapshot.adapter.status}` }
+	if (summary.BAD) return { level: 'bad', text: `PROBLEMS: ${summary.BAD} of ${summary.total} rows need attention` }
+	if (summary.SETTLING) return { level: 'settling', text: 'SETTLING: a state just changed, checking again' }
+	if (summary.UNKNOWN) return { level: 'unknown', text: `INCOMPLETE: ${summary.UNKNOWN} rows could not be verified` }
+	if (summary.WARN) return { level: 'warn', text: `WARNINGS: ${summary.WARN} of ${summary.total} rows` }
+	if (snapshot.switcher.health === 'unknown') return { level: 'partial', text: 'LIGHTS FOLLOW THEIR SLOTS. Switcher link NOT verified (health UNKNOWN)' }
+	if (snapshot.switcher.health === 'lost') return { level: 'bad', text: 'SWITCHER LINK LOST: tally data cannot be trusted' }
+	return { level: 'ok', text: 'PREFLIGHT OK: lights follow their slots and switcher health is OK' }
+}
+
+/**
+ * LED test availability. v1 has no backend that can refuse an on-air operation where the action executes, so this is
+ * never available. A future backend must set capabilities.ledTest AND re-check on air state itself at execution time.
+ */
+function ledTestState(snapshot) {
+	return {
+		available: false,
+		reason:
+			'Not available: a safe LED test needs the backend to refuse it when the camera is on air, checked at the moment it runs. ' +
+			'Companion\u2019s HTTP API cannot do that, and this page will not send identify or switcher commands.',
+	}
+}
+
+return { STALE_MS, SETTLE_MS, STATUS_ORDER, signalGrade, lastSeen, switcherSays, evaluate, verdict, ledTestState }
+})();
+const __m_demo = (() => {
+// Demo data. Every snapshot built here has source:'demo' and a label; normalizeSnapshot() forces the demo flags
+// (no brightness writes) and the page shows a permanent DEMO banner. Nothing here can be mistaken for live data.
+const { SNAPSHOT_SCHEMA } = __m_contract
+const DEMO_LABEL = 'DEMO DATA: simulated by Tally Check, nothing was read from Companion or any light'
+
+const DEMO_SCENARIOS = {
+	'all-good': 'All good (switcher health UNKNOWN)',
+	problems: 'Problems: offline, wrong state',
+	'shared-slot': 'Two lights on one slot',
+	'module-missing': 'Module not installed',
+	unreachable: 'Companion unreachable',
+	stale: 'Stale data (40 s old)',
+	'switcher-lost': 'Switcher health LOST',
+}
+
+const light = (index, name, mac, slot, o = {}) => ({
+	index, name, mac, slot, online: true, shown: 'off', rssi: -58, fw: '1.2.0', brightness: 20, mode: 'normal', override: false, portal: 'none',
+	seenFrom: '192.0.2.' + (20 + index) + ':41234', observedOnlineAt: null, ...o,
+})
+
+function demoSnapshot(scenario = 'all-good', now = Date.now()) {
+	const base = {
+		schema: SNAPSHOT_SCHEMA,
+		source: 'demo',
+		demo: { scenario, label: DEMO_LABEL },
+		generatedAt: now,
+		adapter: { ok: true, status: 'ok', message: 'demo', companion: 'demo (no connection)', moduleLabel: 'demo' },
+		capabilities: { brightnessWrite: true, brightnessReason: 'ignored for demo data', ledTest: false },
+		switcher: { health: 'unknown', evidence: null, observedAt: null },
+		slots: { 1: { state: 'program', name: 'Wide' }, 2: { state: 'preview', name: 'Close' }, 3: { state: 'off', name: 'Side' } },
+		lights: [
+			light(1, 'Cam 1', '02:00:5e:10:00:01', 1, { shown: 'program', rssi: -52 }),
+			light(2, 'Cam 2', '02:00:5e:10:00:02', 2, { shown: 'preview', rssi: -61 }),
+			light(3, 'Cam 3', '02:00:5e:10:00:03', 3, { shown: 'off', rssi: -66 }),
+		],
+		extra: { 'v160hd:tally_sdi5': { state: 'ok', value: 'program' }, 'v160hd:tally_sdi6': { state: 'ok', value: 'preview' }, 'v160hd:tally_sdi7': { state: 'ok', value: 'none' } },
+		warnings: [],
+	}
+	switch (scenario) {
+		case 'all-good':
+			break
+		case 'problems':
+			base.lights[1] = light(2, 'Cam 2', '02:00:5e:10:00:02', 2, { online: false, shown: 'offline', rssi: null, observedOnlineAt: now - 95000 })
+			base.lights[2] = light(3, 'Cam 3', '02:00:5e:10:00:03', 3, { shown: 'program', rssi: -77, mode: 'off-air', override: true })
+			break
+		case 'shared-slot':
+			base.lights.push(light(4, 'Cam 1 spare', '02:00:5e:10:00:04', 1, { shown: 'off', rssi: -64, brightness: 50 }))
+			base.lights.push(light(5, 'Unassigned', '02:00:5e:10:00:05', 9, { shown: 'off' }))
+			base.slots[9] = { state: 'off', name: 'Slot 9' }
+			break
+		case 'module-missing':
+			base.adapter = { ok: false, status: 'module-missing', message: 'ESP Tally module not found under label "esp-tally" (not installed, disabled or different label)', companion: 'demo (no connection)', moduleLabel: 'esp-tally' }
+			base.slots = {}
+			base.lights = []
+			base.extra = {}
+			break
+		case 'unreachable':
+			base.adapter = { ok: false, status: 'unreachable', message: 'Companion not reachable (connection refused)', companion: 'demo (no connection)', moduleLabel: null }
+			base.slots = {}
+			base.lights = []
+			base.extra = {}
+			break
+		case 'stale':
+			base.generatedAt = now - 40000
+			break
+		case 'switcher-lost':
+			base.switcher = { health: 'lost', evidence: 'DEMO: simulated health variable says disconnected', observedAt: now }
+			break
+		default:
+			throw new Error(`unknown demo scenario ${scenario}`)
+	}
+	return base
+}
+
+return { DEMO_LABEL, DEMO_SCENARIOS, demoSnapshot }
+})();
+const __m_checklist = (() => {
+// Live acceptance and recovery checklist. Mirrored in docs/ACCEPTANCE.md (a test keeps the two in sync).
+const CHECKLIST = [
+	{
+		title: 'Before you start (rules)',
+		items: [
+			'Use ONE spare light only. Do not touch the Cam 1-3 lights, the switcher, or any rig that is in use.',
+			'Use a dedicated production network (or an isolated test SSID) if one is available. Never test during a show.',
+			'Start Tally Check read-only first: node src/server/cli.mjs --module-label <your ESP Tally label> --switcher-label <your switcher label>.',
+			'Abort and restore the previous state if a light you did not intend to touch changes, or if anything on air reacts.',
+		],
+	},
+	{
+		title: 'A. Baseline',
+		items: [
+			'The spare is adopted and appears in the table on its own slot (a profile row or an "Unmapped" row). Name, firmware version and signal are filled in.',
+			'Expected (slot) and Delivered (light) both show the same state. Switcher health shows UNKNOWN unless you configured a health variable: that is correct, not a fault.',
+		],
+	},
+	{
+		title: 'B. Boot, flash, reconnect',
+		items: [
+			'Power-cycle the spare. Expect OFFLINE (or SETTLING) in the table, then OK without any manual action. Note how many seconds it took.',
+			'Re-flash the spare (web flasher or USB, per firmware/FLASHING.md). After the reboot the same MAC returns on the same slot; the firmware version changes.',
+			'If the light stays in SETUP or at a captive portal, use its setup page or triple reset (docs/CAPTIVE-PORTAL.md), then re-check the row.',
+		],
+	},
+	{
+		title: 'C. Switcher failure versus Wi-Fi failure (they must look different)',
+		items: [
+			'Switcher side: on an isolated test setup only, disconnect the test switcher link. Never disable a shared production connection: it affects every slot. The light stays ONLINE. Switcher health must stay UNKNOWN or become LOST only if your health variable says so. It must never show OK from unchanged tally values.',
+			'Wi-Fi side: switch off the spare\u2019s access point or carry it out of range. Within about 10 s the row shows BAD: light offline (link-lost on the light itself), switcher health unchanged.',
+			'Restore both and wait for the row to return to OK. Record both times in the review notes.',
+		],
+	},
+	{
+		title: 'D. Optional: brightness (only if the server was started with --brightness-variable)',
+		items: [
+			'Send 20 % and wait for "Confirmed". If the page says it could not confirm, check the Companion Trigger that applies the custom variable and that the light is online.',
+			'Send the previous brightness again and confirm it. Do not use brightness while a show is on air.',
+		],
+	},
+	{
+		title: 'E. Off-air LED test',
+		items: [
+			'Tally Check does not offer an LED test in v1 (no backend can refuse it when a camera is on air). If you need one, use the module\u2019s Identify action yourself, only for a spare whose slot is OFF and whose camera is not in use.',
+		],
+	},
+	{
+		title: 'F. Recovery',
+		items: [
+			'Stop Tally Check with Ctrl+C. It keeps no state in Companion and opens no listener beyond 127.0.0.1.',
+			'Remove the brightness Trigger and the custom variable in Companion if you created them only for the test.',
+			'Wrong slot or name: fix it in the module\u2019s Lights table. Light stuck: re-flash with the saved backup (firmware/FLASHING.md).',
+		],
+	},
+]
+
+return { CHECKLIST }
+})();
+globalThis.__TALLY_STANDALONE__ = true;
+;(async () => {
+const { normalizeSnapshot, emptySnapshot, SNAPSHOT_SCHEMA } = __m_contract
+const { TEMPLATES, validateProfile, importProfile, exportProfile, triggerPlan, readSpec, findDuplicates } = __m_profiles
+const { evaluate, ledTestState } = __m_model
+const { demoSnapshot, DEMO_SCENARIOS } = __m_demo
+const { CHECKLIST } = __m_checklist
+const STANDALONE = Boolean(globalThis.__TALLY_STANDALONE__)
+const $ = (id) => document.getElementById(id)
+const GLYPH = { OK: '\u2714', BAD: '\u2716', WARN: '\u25B2', UNKNOWN: '?', STALE: '\u29D6', SETTLING: '\u21BB' }
+const STORE_KEY = 'tally-check/profiles/v1'
+
+function h(tag, attrs, ...kids) {
+	const el = document.createElement(tag)
+	for (const [k, v] of Object.entries(attrs ?? {})) {
+		if (v === null || v === undefined || v === false) continue
+		if (k === 'class') el.className = v
+		else if (k === 'text') el.textContent = v
+		else el.setAttribute(k, v === true ? '' : String(v))
+	}
+	for (const k of kids.flat()) if (k !== null && k !== undefined) el.append(k)
+	return el
+}
+const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour12: false })
+
+// ---------- state ----------
+const S = {
+	config: { live: false, companion: null, moduleLabel: null, intervalMs: 3000, brightnessWrite: false, token: null },
+	source: 'demo',
+	scenario: 'all-good',
+	live: { snapshot: null, inflight: false, timer: null },
+	profiles: { custom: {}, active: 'roland-sdi-5-7' },
+	mismatch: {},
+	last: null,
+	bri: { pending: false, busy: false },
+}
+
+// ---------- profiles (local only) ----------
+function loadProfiles() {
+	try {
+		const raw = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null')
+		if (raw && typeof raw === 'object') {
+			for (const [id, p] of Object.entries(raw.custom ?? {})) {
+				const v = validateProfile(p)
+				if (v.ok) S.profiles.custom[id] = v.profile
+			}
+			if (typeof raw.active === 'string') S.profiles.active = raw.active
+		}
+	} catch { /* storage unavailable or corrupt: built-in profiles only */ }
+	if (!allProfiles()[S.profiles.active]) S.profiles.active = 'roland-sdi-5-7'
+}
+function saveProfiles() {
+	try {
+		localStorage.setItem(STORE_KEY, JSON.stringify(S.profiles))
+	} catch { /* ignore */ }
+}
+function allProfiles() {
+	const out = {}
+	for (const [id, p] of Object.entries(TEMPLATES)) out[id] = { id, builtin: true, profile: validateProfile(p).profile }
+	for (const [id, p] of Object.entries(S.profiles.custom)) out[`custom:${id}`] = { id: `custom:${id}`, builtin: false, profile: p }
+	return out
+}
+const activeProfile = () => (allProfiles()[S.profiles.active] ?? allProfiles()['roland-sdi-5-7']).profile
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'profile'
+
+// ---------- snapshots ----------
+function currentSnapshot(now) {
+	if (S.source === 'demo') return normalizeSnapshot(demoSnapshot(S.scenario, now), now).snapshot
+	return S.live.snapshot ?? normalizeSnapshot(emptySnapshot('waiting for the first reading from the local Tally Check server', 'unreachable', now), now).snapshot
+}
+
+async function poll() {
+	if (S.source !== 'live' || S.live.inflight || document.hidden) return
+	S.live.inflight = true
+	const prof = activeProfile()
+	const rs = readSpec(prof)
+	const spec = { slots: rs.slots, reads: rs.reads }
+	if (prof.switcher.health.variable && prof.switcher.label) spec.health = { ref: `${prof.switcher.label}:${prof.switcher.health.variable}`, ok: prof.switcher.health.ok, lost: prof.switcher.health.lost }
+	try {
+		const r = await fetch('/api/snapshot?spec=' + encodeURIComponent(JSON.stringify(spec)), { cache: 'no-store', signal: AbortSignal.timeout(6000) })
+		const body = await r.json()
+		S.live.snapshot = r.ok ? normalizeSnapshot(body).snapshot : normalizeSnapshot(emptySnapshot(`Tally Check server: ${body?.message ?? r.status}`, 'error')).snapshot
+	} catch {
+		S.live.snapshot = normalizeSnapshot(emptySnapshot('Tally Check server not reachable from this page', 'unreachable')).snapshot
+	} finally {
+		S.live.inflight = false
+	}
+	render()
+}
+function schedule() {
+	clearTimeout(S.live.timer)
+	if (S.source !== 'live') return
+	S.live.timer = setTimeout(async () => {
+		await poll()
+		schedule()
+	}, S.config.intervalMs)
+}
+
+// ---------- render ----------
+function badge(state) {
+	const s = state ?? 'unknown'
+	return h('span', { class: `badge ${s}` }, s.toUpperCase())
+}
+function bars(sig) {
+	if (sig.grade === 'unknown') return h('span', { class: 'sub' }, '\u2014')
+	const n = { good: 4, fair: 3, weak: 2, poor: 1 }[sig.grade]
+	return h('span', {}, h('span', { class: 'bars', 'aria-hidden': 'true' }, '\u25AE'.repeat(n) + '\u25AF'.repeat(4 - n)), ' ', sig.text)
+}
+
+function render() {
+	const now = Date.now()
+	const snap = currentSnapshot(now)
+	const prof = activeProfile()
+	const ev = evaluate(snap, prof, { now, mismatchSince: S.mismatch, settleMs: S.source === 'demo' ? 0 : undefined, fmtTime })
+	S.mismatch = ev.mismatchSince
+	S.last = { snap, ev, prof }
+	const demo = snap.source === 'demo'
+
+	// mode
+	const mode = $('modeChip')
+	mode.className = 'chip ' + (demo ? 'demo' : S.config.brightnessWrite ? 'live' : 'ro')
+	mode.textContent = demo ? 'DEMO' : S.config.brightnessWrite ? 'LIVE, brightness enabled' : 'LIVE, read-only'
+	const banner = $('demoBanner')
+	banner.hidden = !demo
+	banner.textContent = demo ? (snap.demo?.label ?? 'DEMO DATA') + ' \u2014 case: ' + (DEMO_SCENARIOS[S.scenario] ?? S.scenario) : ''
+	document.title = (demo ? '[DEMO] ' : '') + 'Tally Check'
+
+	// status chips
+	const chips = $('chips')
+	chips.replaceChildren(
+		stat('Companion', demo ? 'demo, not connected' : snap.adapter.ok ? 'connected' : snap.adapter.status.toUpperCase(), demo ? 'warn' : snap.adapter.ok ? 'ok' : 'bad', demo ? '' : (snap.adapter.companion ?? '') + (snap.adapter.moduleLabel ? ` \u00b7 module "${snap.adapter.moduleLabel}"` : '')),
+		stat('ESP Tally module', demo ? 'demo' : snap.adapter.status === 'ok' ? `${snap.lights.length} light(s)` : snap.adapter.status === 'module-missing' ? 'NOT FOUND' : 'no data', demo ? 'warn' : snap.adapter.status === 'ok' ? 'ok' : 'bad', snap.adapter.status === 'ok' ? '' : snap.adapter.message),
+		stat('Switcher health', snap.switcher.health.toUpperCase(), snap.switcher.health === 'ok' ? 'ok' : snap.switcher.health === 'lost' ? 'bad' : 'unknown', snap.switcher.evidence ?? 'No trustworthy evidence. Unchanged tally values or a periodic trigger prove nothing about the switcher link.'),
+		stat('Data age', `${Math.max(0, Math.round(ev.ageMs / 1000))} s`, ev.verdict.level === 'stale' ? 'stale' : 'ok', S.source === 'live' ? `refresh every ${Math.round(S.config.intervalMs / 1000)} s while this tab is visible` : 'simulated'),
+	)
+
+	const v = $('verdict')
+	if (v.textContent !== ev.verdict.text) v.textContent = ev.verdict.text
+	v.className = 'verdict ' + ev.verdict.level
+	$('warnings').replaceChildren(...snap.warnings.map((w) => h('li', { text: w })))
+
+	// rows
+	const tb = $('rows')
+	tb.replaceChildren(
+		...ev.rows.map((r) => {
+			const cam = r.camera ?? 'Unmapped light'
+			const suffix = r.lightCount > 1 ? ` (light ${r.groupFirst ? 1 : '+'} of ${r.lightCount})` : ''
+			const sw = r.switcherSays
+			const tr = h('tr', { class: r.status === 'BAD' ? 'bad-row' : r.status === 'STALE' ? 'stale-row' : null, 'data-status': r.status, 'data-slot': r.slot ?? '' })
+			const cell = (label, ...kids) => h('td', { 'data-label': label }, h('div', { class: 'cell' }, ...kids))
+			tr.append(
+				h('th', { scope: 'row' }, h('div', { class: 'cell' }, cam, suffix ? h('span', { class: 'sub', text: suffix.trim() }) : null, h('span', { class: `st ${r.status} pill` }, h('span', { 'aria-hidden': 'true' }, GLYPH[r.status] + ' '), r.status))),
+				cell('Switcher input', r.input ? r.input.label : '\u2014', h('span', { class: 'sub' }, r.mapped ? `switcher says: ${sw.state ? sw.state.toUpperCase() : 'unknown'}${sw.state || !sw.why ? '' : ` (${sw.why})`}` : 'not in this profile')),
+				cell('Slot', h('span', { class: 'mono', text: String(r.slot ?? '?') }), r.slotName ? h('span', { class: 'sub', text: r.slotName }) : null),
+				cell('Expected (ESP slot)', badge(r.expected)),
+				cell('Delivered (light)', badge(r.delivered ?? (r.light ? 'unknown' : null)), r.issues.some((i) => i.code === 'mismatch') ? h('span', { class: 'sub differs', text: '\u2260 differs from slot' }) : null),
+				cell('Light', r.light ? r.light.name || `light ${r.light.index}` : 'none', r.light ? h('span', { class: 'sub mono', text: `${r.light.mac ?? 'no MAC'}${r.light.fw ? ` \u00b7 fw ${r.light.fw}` : ''}` }) : null, r.light?.seenFrom ? h('span', { class: 'sub', title: 'Network endpoint of its last status packet (not an age)', text: `from ${r.light.seenFrom}` }) : null),
+				cell('Signal', bars(r.signal)),
+				cell('Last seen', r.lastSeen.text),
+				cell('Status', h('span', { class: `st ${r.status}` }, h('span', { 'aria-hidden': 'true' }, GLYPH[r.status] + ' '), r.statusText), r.details.length ? h('ul', { class: 'issues' }, r.details.map((i) => h('li', { class: i.severity, 'data-code': i.code, text: i.text }))) : null),
+			)
+			return tr
+		}),
+	)
+	renderControls(snap, prof)
+}
+function stat(label, value, cls, detail) {
+	return h('div', { class: `stat ${cls}` }, h('b', { text: label }), h('span', { class: 'v', text: value }), detail ? h('small', { text: detail }) : null)
+}
+
+// ---------- controls ----------
+function briState(snap, prof) {
+	const demo = snap.source === 'demo'
+	if (demo) return { enabled: false, why: 'Disabled: demo data. Nothing is sent anywhere.' }
+	if (!S.config.live) return { enabled: false, why: 'Disabled: no Companion connection.' }
+	if (!S.config.brightnessWrite) return { enabled: false, why: 'Disabled: read-only. Start the server with --brightness-variable <custom variable> to allow it (docs/ADAPTER.md).' }
+	if (!snap.adapter.ok) return { enabled: false, why: 'Disabled: no data from Companion.' }
+	if (!snap.capabilities.brightnessWrite) return { enabled: false, why: 'Disabled: ' + (snap.capabilities.brightnessReason || 'not available') }
+	if (Date.now() - snap.generatedAt > 15000) return { enabled: false, why: 'Disabled: data is stale.' }
+	return { enabled: true, why: snap.capabilities.brightnessReason }
+}
+function renderControls(snap, prof) {
+	const st = briState(snap, prof)
+	const busy = S.bri.busy
+	for (const id of ['bri', 'briSend']) $(id).disabled = !st.enabled || busy
+	$('briProfile').disabled = prof.brightness === null
+	$('briWhy').textContent = st.why
+	const led = ledTestState(snap)
+	$('ledBtn').disabled = true
+	$('ledWhy').textContent = led.reason
+	if (!st.enabled) {
+		S.bri.pending = false
+		$('briConfirm').hidden = true
+	}
+}
+function wireControls() {
+	$('bri').addEventListener('input', () => ($('briOut').textContent = `${$('bri').value} %`))
+	$('briProfile').addEventListener('click', () => {
+		const p = activeProfile().brightness
+		if (p !== null) {
+			$('bri').value = p
+			$('briOut').textContent = `${p} %`
+		}
+	})
+	$('briSend').addEventListener('click', () => {
+		$('briConfirmTxt').textContent = `Set ALL lights to ${$('bri').value} %?`
+		$('briConfirm').hidden = false
+	})
+	$('briNo').addEventListener('click', () => ($('briConfirm').hidden = true))
+	$('briYes').addEventListener('click', async () => {
+		$('briConfirm').hidden = true
+		S.bri.busy = true
+		$('briResult').textContent = 'Sending, then reading the lights back (up to 6 s)...'
+		render()
+		try {
+			const r = await fetch('/api/brightness', { method: 'POST', headers: { 'content-type': 'application/json', 'x-tally-check-token': S.config.token }, body: JSON.stringify({ percent: Number($('bri').value) }) })
+			const body = await r.json()
+			$('briResult').textContent = body.message ?? `HTTP ${r.status}`
+		} catch {
+			$('briResult').textContent = 'Could not reach the local Tally Check server. Nothing was confirmed.'
+		}
+		S.bri.busy = false
+		render()
+	})
+}
+
+// ---------- profile panel ----------
+function renderProfilePanel() {
+	const prof = activeProfile()
+	const all = allProfiles()
+	const sel = $('profileSel')
+	sel.replaceChildren(...Object.values(all).map((p) => h('option', { value: p.id, selected: p.id === S.profiles.active }, `${p.profile.name}${p.builtin ? '' : ' (local)'}`)))
+	$('profText').value = exportProfile(prof)
+	$('profDelete').disabled = all[S.profiles.active].builtin
+	$('mapping').replaceChildren(
+		h(
+			'table',
+			{ class: 'map' },
+			h('thead', {}, h('tr', {}, ['Camera', 'Switcher input', 'Slot', 'Variable'].map((t) => h('th', { scope: 'col', text: t })))),
+			h('tbody', {}, prof.rows.map((r) => h('tr', {}, h('td', { text: r.camera }), h('td', { text: r.input.label }), h('td', { class: 'mono', text: String(r.slot) }), h('td', { class: 'mono', text: r.input.variable ? `${prof.switcher.label ?? '?'}:${r.input.variable}` : '\u2014' })))),
+		),
+		h('p', { class: 'note', text: `Switcher: ${prof.switcher.type}, style ${prof.switcher.style}. Brightness target: ${prof.brightness === null ? 'none' : prof.brightness + ' %'}. ${prof.notes}` }),
+	)
+	const v = validateProfile(prof)
+	const dups = findDuplicates(prof)
+	$('profChecks').replaceChildren(
+		h('li', { class: v.ok ? 'ok' : 'err', text: v.ok ? '\u2714 Profile is valid' : '\u2716 ' + v.errors[0] }),
+		h('li', { class: dups.length ? 'err' : 'ok', text: dups.length ? `\u2716 Duplicates: ${dups.map((d) => `${d.kind} ${d.value}`).join(', ')}` : '\u2714 No duplicate slots, inputs, cameras or variables' }),
+		h('li', { class: v.planReady ? 'ok' : 'warn', text: v.planReady ? '\u2714 Trigger plan is complete' : '\u25B2 Trigger plan is incomplete (see below)' }),
+	)
+	const plan = triggerPlan(prof, { moduleLabel: S.config.moduleLabel })
+	$('plan').replaceChildren(
+		h('p', { class: 'note', text: plan.note }),
+		...plan.items.map((it) => h('div', { class: 'planbox' }, h('h4', { text: it.title }), h('ul', {}, it.events.map((e) => h('li', {}, h('code', { text: 'Event: ' + e }))), it.actions.map((a) => h('li', {}, h('code', { text: `Action: ${a.connection}: ${a.action}, slot ${a.slot}, state ${a.state}` })))))),
+		...(plan.unresolved.length ? [h('div', { class: 'planbox unres' }, h('h4', { text: 'Not filled in yet' }), h('ul', {}, plan.unresolved.map((u) => h('li', { text: u }))))] : []),
+	)
+}
+const msg = (items) => $('profMsg').replaceChildren(...items.map(([cls, t]) => h('li', { class: cls, text: t })))
+function wireProfiles() {
+	$('profileSel').addEventListener('change', () => {
+		S.profiles.active = $('profileSel').value
+		S.mismatch = {}
+		saveProfiles()
+		renderProfilePanel()
+		msg([])
+		poll()
+		render()
+	})
+	$('profValidate').addEventListener('click', () => {
+		const r = importProfile($('profText').value)
+		msg(r.ok ? [['ok', '\u2714 Valid.' + (r.planReady ? ' Trigger plan is complete.' : ' Trigger plan still has gaps.')], ...r.warnings.map((w) => ['warn', w])] : r.errors.map((e) => ['err', '\u2716 ' + e]))
+	})
+	$('profSave').addEventListener('click', () => {
+		const r = importProfile($('profText').value)
+		if (!r.ok) return msg(r.errors.map((e) => ['err', '\u2716 ' + e]))
+		const id = slug(r.profile.name)
+		if (TEMPLATES[id]) return msg([['err', '\u2716 That name is taken by a built-in profile: rename it.']])
+		S.profiles.custom[id] = r.profile
+		S.profiles.active = `custom:${id}`
+		S.mismatch = {}
+		saveProfiles()
+		renderProfilePanel()
+		msg([['ok', `\u2714 Saved locally as "${r.profile.name}". Nothing was sent to Companion.`]])
+		render()
+	})
+	$('profDownload').addEventListener('click', () => {
+		const r = importProfile($('profText').value)
+		if (!r.ok) return msg(r.errors.map((e) => ['err', '\u2716 ' + e]))
+		const a = h('a', { href: URL.createObjectURL(new Blob([exportProfile(r.profile)], { type: 'application/json' })), download: `tally-profile-${slug(r.profile.name)}.json` })
+		document.body.append(a)
+		a.click()
+		a.remove()
+		msg([['ok', '\u2714 Downloaded. The file holds names, mapping and brightness only.']])
+	})
+	$('profFile').addEventListener('change', async () => {
+		const f = $('profFile').files?.[0]
+		if (!f) return
+		if (f.size > 65536) return msg([['err', '\u2716 File is larger than 64 KB.']])
+		$('profText').value = await f.text()
+		$('profFile').value = ''
+		$('profValidate').click()
+	})
+	$('profDelete').addEventListener('click', () => {
+		const a = allProfiles()[S.profiles.active]
+		if (a.builtin) return
+		delete S.profiles.custom[a.id.slice(7)]
+		S.profiles.active = 'roland-sdi-5-7'
+		saveProfiles()
+		renderProfilePanel()
+		msg([['ok', 'Deleted the local profile.']])
+		render()
+	})
+}
+
+// ---------- source switch ----------
+function applySource(src) {
+	S.source = src
+	$('sourceSel').value = src
+	$('scenarioWrap').hidden = src !== 'demo'
+	clearTimeout(S.live.timer)
+	if (src === 'live') {
+		poll()
+		schedule()
+	}
+	render()
+}
+
+function renderChecklist() {
+	let n = 1
+	$('clBody').replaceChildren(
+		h('p', { class: 'note', text: 'Nothing here is run by this page. These are manual steps for one spare light; see docs/ACCEPTANCE.md for the printable copy.' }),
+		...CHECKLIST.map((sec) => h('div', {}, h('h3', { text: sec.title }), h('ol', { start: n }, sec.items.map((t) => h('li', {}, h('label', {}, h('input', { type: 'checkbox', 'aria-label': `Step ${n}` }), ' ' + t, (n++, null))))))),
+	)
+}
+
+async function main() {
+	loadProfiles()
+	$('scenarioSel').replaceChildren(...Object.entries(DEMO_SCENARIOS).map(([k, t]) => h('option', { value: k, text: t })))
+	try {
+		if (!STANDALONE) S.config = { ...S.config, ...(await (await fetch('/api/config', { cache: 'no-store' })).json()) }
+	} catch { /* demo only */ }
+	const liveOk = !STANDALONE && S.config.live
+	const live = $('sourceSel').querySelector('option[value=live]')
+	live.disabled = !liveOk
+	if (!liveOk) live.textContent = STANDALONE ? 'Live (needs the local server: npm start)' : 'Live (no Companion configured)'
+	const hash = new URLSearchParams(location.hash.slice(1))
+	if (DEMO_SCENARIOS[hash.get('demo')]) S.scenario = hash.get('demo')
+	const wantDemo = hash.has('demo') || !liveOk
+	$('scenarioSel').value = S.scenario
+	if (hash.get('profile') && allProfiles()[hash.get('profile')]) S.profiles.active = hash.get('profile')
+	$('foot').textContent = STANDALONE ? 'Standalone demo build: no network access, simulated data only.' : `Served from 127.0.0.1 only. ${liveOk ? `Reading ${S.config.companion} with GET requests` : 'No Companion configured'}${S.config.brightnessWrite ? ', brightness write enabled.' : ', read-only.'}`
+	$('sourceSel').addEventListener('change', () => applySource($('sourceSel').value))
+	$('scenarioSel').addEventListener('change', () => {
+		S.scenario = $('scenarioSel').value
+		S.mismatch = {}
+		render()
+	})
+	document.addEventListener('visibilitychange', () => {
+		if (!document.hidden) {
+			poll()
+			schedule()
+		}
+	})
+	wireControls()
+	wireProfiles()
+	renderProfilePanel()
+	renderChecklist()
+	applySource(wantDemo ? 'demo' : 'live')
+	setInterval(render, 1000) // local re-evaluation only (data age, settling): no network
+	globalThis.__tallyCheck = { S, render } // test hook for the Chromium smoke
+}
+main()
+
+})();
+
+</script>
+</body>
+</html>
